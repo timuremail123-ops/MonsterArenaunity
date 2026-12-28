@@ -9,7 +9,7 @@ namespace MonsterArena.Models
         // Name des Spezialangriffs
         public override string SpecialAttackName => "Double Shot";
         public Hunter()
-            : base("Hunter", 100, 13, 21, 5 )
+            : base("Hunter", 100, 15, 23, 5)
         {
         }
         // Spezialangriff für den Hunter: Critical Shot

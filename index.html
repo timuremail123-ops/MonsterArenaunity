@@ -4,35 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#170f1a">
+  <!-- Als App auf dem Startbildschirm läuft das Spiel ohne Browserleiste -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Monster Arena">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <title>MonsterArena</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #170f1a; overflow: hidden; }
-    body { display: flex; align-items: center; justify-content: center;
+    html, body { margin: 0; height: 100%; background: #170f1a; overflow: hidden; overscroll-behavior: none;
            font: 600 18px/1.4 system-ui, sans-serif; color: #d5b16b; }
-    /* Immer 16:9, so groß wie der Bildschirm es zulässt */
-    #game { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); }
-    @supports (height: 100dvh) {
-      #game { width: min(100vw, 177.78dvh); height: min(100dvh, 56.25vw); }
-    }
+    #game { position: fixed; inset: 0; }
     #canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-    #loading, #rotate { position: fixed; inset: 0; display: flex; flex-direction: column;
-           align-items: center; justify-content: center; gap: 18px; background: #170f1a; text-align: center; }
-    #loading b { font-size: 32px; letter-spacing: 2px; }
+    .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; gap: 18px; background: #170f1a; text-align: center; padding: 24px; box-sizing: border-box; }
+    .screen b { font-size: 32px; letter-spacing: 2px; }
     #track { width: 240px; height: 10px; background: #3a2b38; }
     #bar { width: 0; height: 100%; background: #d5b16b; }
+    button { font: inherit; color: #170f1a; background: #d5b16b; border: 0; touch-action: manipulation; }
+    #start button { font-size: 24px; padding: 18px 44px; }
+    #tip { font-size: 16px; font-weight: 400; color: #c9bfcb; max-width: 30em; }
+    /* Kleiner Knopf, falls jemand das Vollbild verlassen hat */
+    #again { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 10px; padding: 10px 16px; font-size: 16px; }
     /* Hinweis nur auf Touch-Geräten im Hochformat */
-    #rotate { display: none; }
     #rotate span { font-size: 54px; }
+    #rotate { display: none; }
     @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <div id="game"><canvas id="canvas" tabindex="-1"></canvas></div>
-  <div id="loading"><b>MONSTER ARENA</b><div id="track"><div id="bar"></div></div><div id="message">Loading ...</div></div>
-  <div id="rotate"><span>&#8635;</span>Please rotate your phone</div>
+  <button id="again" hidden>Fullscreen</button>
+  <div id="rotate" class="screen"><span>&#8635;</span>Please rotate your phone</div>
+  <div id="start" class="screen" hidden><b>MONSTER ARENA</b><button>TAP TO START</button>
+    <div id="tip" hidden>For fullscreen: tap Share, then "Add to Home Screen".</div></div>
+  <div id="loading" class="screen"><b>MONSTER ARENA</b><div id="track"><div id="bar"></div></div><div id="message">Loading ...</div></div>
   <script src="Build/WebBuild.loader.js"></script>
   <script>
-    createUnityInstance(document.getElementById("canvas"), {
+    var get = function (id) { return document.getElementById(id); };
+    var isTouch = matchMedia("(pointer: coarse)").matches;
+    var isInstalled = navigator.standalone ||
+      matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
+    // Das iPhone erlaubt Webseiten kein Vollbild, dort hilft nur der Startbildschirm
+    var canFullscreen = !!document.fullscreenEnabled;
+
+    // Der Browser erlaubt Vollbild nur direkt nach einem Antippen
+    function goFullscreen() {
+      if (!canFullscreen || document.fullscreenElement) { return; }
+      document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(function () {
+        if (screen.orientation && screen.orientation.lock) {
+          return screen.orientation.lock("landscape");
+        }
+      }).catch(function () { /* Ohne Vollbild läuft das Spiel normal weiter */ });
+    }
+
+    get("start").querySelector("button").addEventListener("click", function () {
+      get("start").hidden = true;
+      goFullscreen();
+    });
+    get("again").addEventListener("click", goFullscreen);
+
+    document.addEventListener("fullscreenchange", function () {
+      get("again").hidden = !isTouch || !!document.fullscreenElement;
+    });
+
+    createUnityInstance(get("canvas"), {
       arguments: [],
       dataUrl: "Build/WebBuild.data.unityweb",
       frameworkUrl: "Build/WebBuild.framework.js.unityweb",
@@ -42,11 +81,13 @@
       productName: "MonsterArena",
       productVersion: "1.0"
     }, function (progress) {
-      document.getElementById("bar").style.width = progress * 100 + "%";
+      get("bar").style.width = progress * 100 + "%";
     }).then(function () {
-      document.getElementById("loading").style.display = "none";
+      get("loading").hidden = true;
+      get("start").hidden = !isTouch || isInstalled;
+      get("tip").hidden = canFullscreen;
     }).catch(function (error) {
-      document.getElementById("message").textContent = "Could not start the game: " + error;
+      get("message").textContent = "Could not start the game: " + error;
     });
   </script>
 </body>

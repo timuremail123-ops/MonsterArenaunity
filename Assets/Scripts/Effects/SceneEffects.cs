@@ -51,10 +51,61 @@ namespace MonsterArena.Effects
                 AddMuteButton(canvas);
                 AnimateMenu(canvas.transform);
 
+                // Im Browser lässt sich das Spiel nicht per Button beenden
+                if (Application.platform == RuntimePlatform.WebGLPlayer)
+                {
+                    HideExitButton(canvas.transform);
+                }
+
+                // Auf dem Handy brauchen Finger mehr Platz als eine Maus
+                if (Application.isMobilePlatform)
+                {
+                    EnlargeForTouch(canvas.transform);
+                }
+
                 foreach (Button button in root.GetComponentsInChildren<Button>(true))
                 {
                     button.gameObject.AddComponent<ButtonFeel>();
                 }
+            }
+        }
+
+        private static void HideExitButton(Transform canvas)
+        {
+            Transform exitButton = canvas.Find("ExitButton");
+
+            if (exitButton != null)
+            {
+                exitButton.gameObject.SetActive(false);
+            }
+        }
+
+        // Macht die Kampfbuttons höher und die kleinen Texte größer
+        private static void EnlargeForTouch(Transform canvas)
+        {
+            RectTransform actions = canvas.Find("ActionPanel") as RectTransform;
+
+            if (actions == null)
+            {
+                return;
+            }
+
+            actions.anchoredPosition += new Vector2(0f, 26f);
+            actions.sizeDelta = new Vector2(actions.sizeDelta.x, 112f);
+
+            foreach (Button button in actions.GetComponentsInChildren<Button>(true))
+            {
+                RectTransform rect = (RectTransform)button.transform;
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, 106f);
+
+                button.GetComponentInChildren<TMP_Text>(true).fontSize *= 1.35f;
+            }
+
+            Transform log = canvas.Find("BattleLogPanel/BattleLogText");
+
+            if (log != null)
+            {
+                log.GetComponent<TMP_Text>().fontSize *= 1.25f;
             }
         }
 

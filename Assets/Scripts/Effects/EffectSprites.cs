@@ -1,9 +1,11 @@
 using System;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MonsterArena.Effects
 {
     // Zeichnet die kleinen Grafiken für die Effekte per Code
+    [NoAutoStaticsCleanup]
     public static class EffectSprites
     {
         private const int Size = 128;

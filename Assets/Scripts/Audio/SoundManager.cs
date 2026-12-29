@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MonsterArena.Audio
 {
     // Spielt Soundeffekte und Musik ab und bleibt beim Szenenwechsel erhalten
+    [NoAutoStaticsCleanup]
     public class SoundManager : MonoBehaviour
     {
         private const string MutedKey = "MonsterArena.Muted";

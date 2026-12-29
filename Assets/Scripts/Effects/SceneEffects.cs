@@ -48,6 +48,7 @@ namespace MonsterArena.Effects
                     continue;
                 }
 
+                canvas.gameObject.AddComponent<ScreenFit>();
                 AddMuteButton(canvas);
                 AnimateMenu(canvas.transform);
 
@@ -144,7 +145,11 @@ namespace MonsterArena.Effects
             RectTransform rect = (RectTransform)buttonObject.transform;
             rect.SetParent(canvas.transform, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
-            rect.anchoredPosition = new Vector2(-24f, -20f);
+
+            // Auf dem Handy mehr Abstand zu runden Ecken und Kamera
+            rect.anchoredPosition = Application.isMobilePlatform
+                ? new Vector2(-90f, -24f)
+                : new Vector2(-24f, -20f);
             rect.sizeDelta = new Vector2(210f, 52f);
 
             Image background = buttonObject.AddComponent<Image>();

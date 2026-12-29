@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#170f1a">
+  <title>MonsterArena</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #170f1a; overflow: hidden; }
+    body { display: flex; align-items: center; justify-content: center;
+           font: 600 18px/1.4 system-ui, sans-serif; color: #d5b16b; }
+    /* Immer 16:9, so groß wie der Bildschirm es zulässt */
+    #game { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); }
+    @supports (height: 100dvh) {
+      #game { width: min(100vw, 177.78dvh); height: min(100dvh, 56.25vw); }
+    }
+    #canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+    #loading, #rotate { position: fixed; inset: 0; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; gap: 18px; background: #170f1a; text-align: center; }
+    #loading b { font-size: 32px; letter-spacing: 2px; }
+    #track { width: 240px; height: 10px; background: #3a2b38; }
+    #bar { width: 0; height: 100%; background: #d5b16b; }
+    /* Hinweis nur auf Touch-Geräten im Hochformat */
+    #rotate { display: none; }
+    #rotate span { font-size: 54px; }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  </style>
+</head>
+<body>
+  <div id="game"><canvas id="canvas" tabindex="-1"></canvas></div>
+  <div id="loading"><b>MONSTER ARENA</b><div id="track"><div id="bar"></div></div><div id="message">Loading ...</div></div>
+  <div id="rotate"><span>&#8635;</span>Please rotate your phone</div>
+  <script src="Build/WebBuild.loader.js"></script>
+  <script>
+    createUnityInstance(document.getElementById("canvas"), {
+      arguments: [],
+      dataUrl: "Build/WebBuild.data.unityweb",
+      frameworkUrl: "Build/WebBuild.framework.js.unityweb",
+      codeUrl: "Build/WebBuild.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Rumit",
+      productName: "MonsterArena",
+      productVersion: "1.0"
+    }, function (progress) {
+      document.getElementById("bar").style.width = progress * 100 + "%";
+    }).then(function () {
+      document.getElementById("loading").style.display = "none";
+    }).catch(function (error) {
+      document.getElementById("message").textContent = "Could not start the game: " + error;
+    });
+  </script>
+</body>
+</html>

@@ -107,6 +107,8 @@ namespace MonsterArena.UI
 
             effects = gameObject.AddComponent<BattleEffects>();
             effects.Setup(playerImage, enemyImage, resultPanel.transform, playerName.font);
+            effects.AddNamePlate(playerName);
+            effects.AddNamePlate(enemyName);
 
             StartCoroutine(StartBattle());
         }

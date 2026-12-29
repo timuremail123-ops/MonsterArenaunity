@@ -98,6 +98,23 @@ namespace MonsterArena.Effects
             shield.gameObject.SetActive(false);
         }
 
+        // Dunkle Fläche hinter einem Namen, damit er vor Himmel und Mauer lesbar ist
+        public void AddNamePlate(TMP_Text nameText)
+        {
+            RectTransform nameRect = nameText.rectTransform;
+
+            GameObject plateObject = new GameObject("NamePlate", typeof(RectTransform));
+            RectTransform plate = (RectTransform)plateObject.transform;
+            plate.SetParent(nameRect.parent, false);
+            plate.SetSiblingIndex(nameRect.GetSiblingIndex());
+            plate.anchoredPosition = nameRect.anchoredPosition;
+            plate.sizeDelta = new Vector2(400f, 60f);
+
+            Image image = plateObject.AddComponent<Image>();
+            image.color = new Color32(24, 16, 26, 170);
+            image.raycastTarget = false;
+        }
+
         private static Actor CreateActor(Image image, float breathSpeed)
         {
             return new Actor

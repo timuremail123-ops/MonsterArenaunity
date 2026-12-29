@@ -1,8 +1,11 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
+using MonsterArena.Audio;
+using MonsterArena.Effects;
 using MonsterArena.Models;
 using MonsterArena.Systems;
 
@@ -68,6 +71,12 @@ namespace MonsterArena.UI
         // Speichert, ob das Spiel beendet ist
         private bool battleFinished;
 
+        // Sperrt die Buttons, solange eine Animation läuft
+        private bool isBusy;
+
+        // Animationen, Partikel und Sounds
+        private BattleEffects effects;
+
         // Initialisiert das Spiel
         private void Start()
         {
@@ -96,12 +105,19 @@ namespace MonsterArena.UI
 
             SetPlayerSprite();
 
-            StartBattle();
+            effects = gameObject.AddComponent<BattleEffects>();
+            effects.Setup(playerImage, enemyImage, resultPanel.transform, playerName.font);
+            effects.AddNamePlate(playerName);
+            effects.AddNamePlate(enemyName);
+
+            StartCoroutine(StartBattle());
         }
 
         // Initialisiert den aktuellen Kampf
-        private void StartBattle()
+        private IEnumerator StartBattle()
         {
+            isBusy = true;
+
             enemy = enemies[currentEnemyIndex];
 
             // Spieler für den neuen Kampf vorbereiten
@@ -110,12 +126,26 @@ namespace MonsterArena.UI
 
             SetEnemySprite();
 
-            UpdateUI();
+            UpdateUI(true);
+
+            // Der letzte Gegner bekommt seine eigene Musik
+            bool lastEnemy = currentEnemyIndex == enemies.Length - 1;
+            SoundManager.PlayMusic(lastEnemy ? Music.Boss : Music.Battle);
 
             battleLogText.text =
-                $"BATTLE {currentEnemyIndex + 1} / {enemies.Length}\n" +
+                $"BATTLE {currentEnemyIndex + 1} / {enemies.Length}: " +
                 $"{enemy.Name} enters the arena!\n" +
+                (currentEnemyIndex > 0 ? "Health restored. " : "") +
                 "Choose your action.";
+
+            StartCoroutine(effects.Banner(
+                lastEnemy ? "FINAL BATTLE" : $"BATTLE {currentEnemyIndex + 1}",
+                new Color32(213, 177, 107, 255)));
+
+            yield return effects.EnemyEnters(currentEnemyIndex);
+
+            isBusy = false;
+            UpdateUI();
         }
 
         // Zeigt die Grafik des ausgewählten Spielers an
@@ -163,8 +193,9 @@ namespace MonsterArena.UI
             }
         }
 
-        // Aktualisiert die gesamte Benutzeroberfläche
-        private void UpdateUI()
+        // Aktualisiert die gesamte Benutzeroberfläche.
+        // Mit instantBars springen die Lebensbalken ohne Animation auf ihren Wert.
+        private void UpdateUI(bool instantBars = false)
         {
             // Namen der Kampfteilnehmer anzeigen
             playerName.text = player.Name.ToUpper();
@@ -172,14 +203,14 @@ namespace MonsterArena.UI
 
             // Spielerlebenspunkte aktualisieren
             playerHealthBar.maxValue = player.MaxHealth;
-            playerHealthBar.value = player.Health;
+            effects.SetBar(playerHealthBar, player.Health, instantBars);
 
             playerHealthText.text =
                 $"{player.Health} / {player.MaxHealth} HP";
 
             // Gegnerlebenspunkte aktualisieren
             enemyHealthBar.maxValue = enemy.MaxHealth;
-            enemyHealthBar.value = enemy.Health;
+            effects.SetBar(enemyHealthBar, enemy.Health, instantBars);
 
             enemyHealthText.text =
                 $"{enemy.Health} / {enemy.MaxHealth} HP";
@@ -193,26 +224,37 @@ namespace MonsterArena.UI
                 player.SpecialAttackName.ToUpper();
 
             // Angriff und Verteidigung aktivieren
-            attackButton.interactable = !battleFinished;
-            defendButton.interactable = !battleFinished;
+            bool canAct = !battleFinished && !isBusy;
+
+            attackButton.interactable = canAct;
+            defendButton.interactable = canAct;
 
             // Heilung nur bei Bedarf und vorhandenen Tränken
             healButton.interactable =
-                !battleFinished &&
+                canAct &&
                 player.HealingPotions > 0 &&
                 player.Health < player.MaxHealth;
 
             // Spezialangriff nur einmal pro Kampf
             specialButton.interactable =
-                !battleFinished &&
+                canAct &&
                 !player.SpecialAttackUsed;
         }
 
         // Führt einen normalen Angriff aus
         public void Attack()
         {
-            if (battleFinished)
+            if (battleFinished || isBusy)
                 return;
+
+            StartCoroutine(AttackTurn());
+        }
+
+        private IEnumerator AttackTurn()
+        {
+            BeginTurn();
+
+            yield return effects.PlayerAttack(player, false);
 
             int previousHealth = enemy.Health;
 
@@ -223,30 +265,49 @@ namespace MonsterArena.UI
             battleLogText.text =
                 $"{player.Name} deals {damage} damage!";
 
-            FinishTurn();
+            effects.EnemyHit(damage, false);
+
+            yield return FinishTurn();
         }
 
         // Aktiviert die Verteidigung
         public void Defend()
         {
-            if (battleFinished)
+            if (battleFinished || isBusy)
                 return;
+
+            StartCoroutine(DefendTurn());
+        }
+
+        private IEnumerator DefendTurn()
+        {
+            BeginTurn();
 
             player.Defend();
 
             battleLogText.text =
                 $"{player.Name} prepares to defend!";
 
-            FinishTurn();
+            yield return effects.Defend();
+
+            yield return FinishTurn();
         }
 
         // Verwendet einen Heiltrank
         public void Heal()
         {
             if (battleFinished ||
+                isBusy ||
                 player.HealingPotions <= 0 ||
                 player.Health >= player.MaxHealth)
                 return;
+
+            StartCoroutine(HealTurn());
+        }
+
+        private IEnumerator HealTurn()
+        {
+            BeginTurn();
 
             int previousHealth = player.Health;
 
@@ -257,14 +318,30 @@ namespace MonsterArena.UI
             battleLogText.text =
                 $"{player.Name} restores {healedHealth} HP!";
 
-            FinishTurn();
+            UpdateUI();
+
+            yield return effects.Heal(healedHealth);
+
+            yield return FinishTurn();
         }
 
         // Führt den individuellen Spezialangriff aus
         public void SpecialAttack()
         {
-            if (battleFinished || player.SpecialAttackUsed)
+            if (battleFinished || isBusy || player.SpecialAttackUsed)
                 return;
+
+            StartCoroutine(SpecialAttackTurn());
+        }
+
+        private IEnumerator SpecialAttackTurn()
+        {
+            BeginTurn();
+
+            battleLogText.text =
+                $"{player.Name} uses {player.SpecialAttackName}!";
+
+            yield return effects.PlayerAttack(player, true);
 
             int previousHealth = enemy.Health;
 
@@ -276,21 +353,35 @@ namespace MonsterArena.UI
                 $"{player.Name} uses {player.SpecialAttackName}!\n" +
                 $"{damage} damage dealt!";
 
-            FinishTurn();
+            effects.EnemyHit(damage, true);
+
+            yield return FinishTurn();
+        }
+
+        // Sperrt die Buttons für die Dauer des Zugs
+        private void BeginTurn()
+        {
+            isBusy = true;
+            UpdateUI();
         }
 
         // Beendet den Spielerzug
-        private void FinishTurn()
+        private IEnumerator FinishTurn()
         {
+            UpdateUI();
+
+            // Kurze Pause, damit der Treffer wirken kann
+            yield return new WaitForSeconds(0.5f);
+
             // Prüfen, ob der Gegner besiegt wurde
             if (!enemy.IsAlive())
             {
-                EnemyDefeated();
-                return;
+                yield return EnemyDefeated();
+                yield break;
             }
 
             // Gegner führt seinen Angriff aus
-            EnemyTurn();
+            yield return EnemyTurn();
 
             // Prüfen, ob der Spieler besiegt wurde
             if (!player.IsAlive())
@@ -300,18 +391,30 @@ namespace MonsterArena.UI
                 battleLogText.text +=
                     "\nGAME OVER! You were defeated!";
 
+                UpdateUI();
+
+                yield return new WaitForSeconds(0.5f);
+                yield return effects.PlayerDies();
+
                 // Ergebnisfenster bei Niederlage anzeigen
                 ShowResult(false);
+                yield break;
             }
 
-            // Benutzeroberfläche aktualisieren
+            yield return new WaitForSeconds(0.4f);
+
+            // Buttons für den nächsten Zug freigeben
+            isBusy = false;
             UpdateUI();
         }
 
         // Führt den gegnerischen Angriff aus
-        private void EnemyTurn()
+        private IEnumerator EnemyTurn()
         {
+            yield return effects.EnemyAttack(currentEnemyIndex);
+
             int previousHealth = player.Health;
+            bool blocked = player.IsDefending;
 
             player.TakeDamage(enemy.Attack());
 
@@ -319,12 +422,19 @@ namespace MonsterArena.UI
 
             battleLogText.text +=
                 $"\n{enemy.Name} deals {damage} damage!";
+
+            effects.PlayerHit(damage, blocked);
+
+            UpdateUI();
         }
 
         // Verarbeitet einen besiegten Gegner
-        private void EnemyDefeated()
+        private IEnumerator EnemyDefeated()
         {
-            string defeatedEnemyName = enemy.Name;
+            // Der letzte Treffer bleibt im Protokoll sichtbar
+            battleLogText.text += $" {enemy.Name} defeated!";
+
+            yield return effects.EnemyDies();
 
             // Zum nächsten Gegner wechseln
             currentEnemyIndex++;
@@ -334,27 +444,21 @@ namespace MonsterArena.UI
             {
                 battleFinished = true;
 
-                battleLogText.text =
-                    $"{defeatedEnemyName} defeated!\n" +
-                    "VICTORY!\n" +
-                    "YOU ARE THE ARENA CHAMPION!";
+                battleLogText.text +=
+                    "\nVICTORY! YOU ARE THE ARENA CHAMPION!";
 
                 UpdateUI();
 
                 // Ergebnisfenster bei Gesamtsieg anzeigen
                 ShowResult(true);
 
-                return;
+                yield break;
             }
 
-            // Nächsten Kampf starten
-            StartBattle();
+            yield return new WaitForSeconds(0.6f);
 
-            battleLogText.text =
-                $"{defeatedEnemyName} defeated! Health restored.\n" +
-                $"BATTLE {currentEnemyIndex + 1} / {enemies.Length}: " +
-                $"{enemy.Name} enters the arena!\n" +
-                "Choose your action.";
+            // Nächsten Kampf starten
+            yield return StartBattle();
         }
 
         // Zeigt das Ergebnis des Spieldurchlaufs an
@@ -385,8 +489,18 @@ namespace MonsterArena.UI
                     "Your journey ends here.";
             }
 
+            if (victory)
+            {
+                effects.Celebrate();
+            }
+            else
+            {
+                effects.Mourn();
+            }
+
             // Ergebnisfenster sichtbar machen
             resultPanel.SetActive(true);
+            StartCoroutine(effects.PopIn(resultPanel.transform));
         }
 
         // Startet einen neuen Spieldurchlauf
